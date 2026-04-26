@@ -1,0 +1,80 @@
+====================================================================
+           LEARNING GUIDE: TESTING AND VALIDATION
+====================================================================
+
+Welcome to the Learning Guide for testing and validating the College 
+Admission Chatbot. Testing is crucial to ensure that your AI does 
+not hallucinate and strictly follows the structured flow.
+
+--------------------------------------------------------------------
+1. WHY DO WE NEED VALIDATION?
+--------------------------------------------------------------------
+In AI applications (especially RAG - Retrieval-Augmented Generation), 
+it is easy for the LLM to make up answers (hallucination). 
+By creating a dedicated `test_validation` folder, we can automatically 
+run a set of strict queries through our system to verify that:
+- The Ask Anything mode retrieves accurate college data.
+- The Guided Checklist mode follows the exact 7-step process.
+- The formatting remains structured.
+
+--------------------------------------------------------------------
+2. UNDERSTANDING THE FILES
+--------------------------------------------------------------------
+Inside `test_validation/` you have two main files:
+
+A) `test_cases.py`
+This file acts as our "Test Data". It contains:
+- `TEST_QUERIES`: A list of sample questions for the RAG pipeline.
+- `CHECKLIST_FLOW`: A sequence of dictionary updates mimicking a user 
+  answering the 7 checklist questions one by one.
+
+B) `validator.py`
+This is the "Test Runner". 
+- It temporarily connects to your `backend` folder so it can access 
+  the AI agents without needing the web server (FastAPI) to be running.
+- It loops through `TEST_QUERIES` and sends them to `generate_rag_response()`.
+- It loops through `CHECKLIST_FLOW` and sends them to `process_checklist()`.
+
+--------------------------------------------------------------------
+3. HOW TO RUN THE VALIDATION SCRIPT
+--------------------------------------------------------------------
+Step 1: Open a terminal in your project directory.
+Step 2: Ensure your `.env` file contains your `GROQ_API_KEY` (since 
+        the test needs to talk to the AI).
+Step 3: Navigate to the test directory:
+        cd test_validation
+Step 4: Run the script:
+        python validator.py
+
+You will see the terminal print out the exact answers the AI generates 
+for each test case. If no errors are thrown, your pipeline is robust!
+
+--------------------------------------------------------------------
+4. HOW TO ADD YOUR OWN TEST CASES (FOR LEARNING)
+--------------------------------------------------------------------
+To practice, try adding a new question to `test_cases.py`:
+
+```python
+TEST_QUERIES = [
+    "What are the top colleges in Tamil Nadu?",
+    "Show me colleges that offer Computer Science.",
+    "Which college has the lowest cutoff for OBC?",
+    "Tell me about Anna University's entrance exam.",
+    # ---> Add your custom test here:
+    "Are there any colleges in Chennai with Hostel facilities?"
+]
+```
+
+Run `python validator.py` again, and watch how the AI agent retrieves 
+data to answer your specific custom question!
+
+--------------------------------------------------------------------
+5. DEBUGGING WITH SCRIPTS
+--------------------------------------------------------------------
+You may have noticed a `debug_test.py` file. This is a common practice 
+when you want to test one specific function (like the Groq API connection) 
+without running the entire server. 
+
+If `validator.py` fails, you can isolate the problem by writing a 3-line 
+script (like `debug_test.py`) just to see the raw Python error traceback.
+====================================================================

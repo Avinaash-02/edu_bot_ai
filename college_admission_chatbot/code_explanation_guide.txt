@@ -1,0 +1,180 @@
+================================================================================
+               COLLEGE ADMISSION CHATBOT - CODE EXPLANATION GUIDE
+================================================================================
+
+This document is a comprehensive, step-by-step walkthrough of the entire 
+codebase. It is structured in the logical flow of the application:
+Data Ingestion -> Backend Setup -> Core Services -> Agents -> API -> Frontend.
+
+By reading this, you will understand exactly WHY each file exists and WHAT 
+the code inside it does.
+
+================================================================================
+PART 1: DATA INGESTION (Preparing the Knowledge Base)
+================================================================================
+Before the AI can answer questions, we must convert the `colleges.csv` dataset 
+into a format the AI understands (Vectors) and store it in a database.
+
+1. `data_ingest/chunking.py`
+WHY WE NEED IT: LLMs (like Groq) can only read text. A CSV file is basically 
+a spreadsheet. We need to convert each row in the CSV into a rich, natural 
+language paragraph so the AI can easily read it and understand the relationships 
+(e.g., "College X is in City Y and offers Stream Z").
+- `load_and_chunk_dataset()`: Reads the CSV file using Pandas. It loops through 
+  every row and builds a long string (`page_content`) containing all the college 
+  details. It also stores a smaller dictionary (`metadata`) with exact strings 
+  like `college_name` which is useful for exact filtering later.
+
+2. `data_ingest/chroma_store.py`
+WHY WE NEED IT: Once we have our text chunks, we need to save them. We use 
+ChromaDB, a "Vector Database", which allows us to search by "meaning" rather 
+than exact keyword matching.
+- `init_chroma()`: Tells ChromaDB to save its data on the hard drive (in a 
+  folder called `chroma_db`) instead of temporary RAM, so we don't lose data 
+  when we turn off the computer.
+- `store_documents()`: Takes the text chunks from `chunking.py`, converts them 
+  into numbers (Vectors) using HuggingFace Embeddings, and saves them into the DB.
+
+3. `data_ingest/ingest.py`
+WHY WE NEED IT: This is the "Main" script for data ingestion. You only run 
+this once. It calls the functions from `chunking.py` and `chroma_store.py` in 
+order. It prints "Data ingestion complete!" when finished.
+
+
+================================================================================
+PART 2: BACKEND CONFIGURATION & MODELS
+================================================================================
+
+1. `backend/config.py`
+WHY WE NEED IT: We need a central place to store settings, like our Groq API 
+key and folder paths.
+- `Settings(BaseSettings)`: We use Pydantic's BaseSettings. The line 
+  `model_config = SettingsConfigDict(env_file='.env'...)` tells Python to look 
+  for the `.env` file in your root folder and load the `GROQ_API_KEY` into 
+  memory securely.
+
+2. `backend/models/request_models.py` & `response_models.py`
+WHY WE NEED IT: When the Frontend sends data to the Backend, we need to ensure 
+the data is correctly formatted (e.g., ensuring `session_id` is always provided). 
+Pydantic checks this automatically.
+- `ChatRequest` & `ChecklistRequest`: Defines what the frontend is allowed to send. 
+  Notice how ChecklistRequest contains fields for `name`, `stream`, etc.
+- `ChatResponse` & `ChecklistResponse`: Defines the structure of the data the 
+  backend will return to the frontend.
+
+
+================================================================================
+PART 3: CORE SERVICES (The Brains of the Operation)
+================================================================================
+
+1. `backend/services/embedding_service.py`
+WHY WE NEED IT: We need a mathematical model to convert English text into Vectors.
+- `get_embedding_model()`: Downloads and loads `sentence-transformers/all-MiniLM-L6-v2` 
+  from HuggingFace. We use this locally on your computer because it's free and fast, 
+  avoiding OpenAI/Groq embedding costs.
+
+2. `backend/services/retrieval_service.py`
+WHY WE NEED IT: When a user asks "Top colleges in Chennai", we need to search 
+ChromaDB for the most relevant vectors.
+- `retrieve_top_k()`: Takes the user's query, converts it to a vector, and compares 
+  it against all college vectors in ChromaDB using "Cosine Similarity". It returns 
+  the top 5 closest matches (the top 5 most relevant colleges).
+- `get_all_documents()`: Used strictly by the Checklist mode to get every single 
+  college so we can apply manual if/else filters.
+
+3. `backend/services/memory_service.py`
+WHY WE NEED IT: HTTP requests are "stateless" (they forget everything immediately). 
+We want the bot to remember what we were talking about.
+- We use a Python Dictionary (`_sessions`) to store data mapped to a `session_id`.
+- `chat_history`: Saves the back-and-forth chat.
+- `checklist_state`: Saves the user's answers (Name, State, Stream, etc.) as they 
+  progress through the 7 checklist steps.
+
+4. `backend/services/rag_pipeline.py`
+WHY WE NEED IT: This is the core RAG (Retrieval-Augmented Generation) logic.
+- `generate_rag_response()`: 
+   1. It calls `retrieve_top_k()` to get the 5 best college chunks.
+   2. It builds a massive `system_prompt`. This prompt is CRITICAL because it contains 
+      the "Context" (the 5 colleges) and strictly commands the Groq LLM: "Answer ONLY 
+      from the context. DO NOT hallucinate. Use this STRICT format."
+   3. It gets the `chat_history` from memory.
+   4. It sends the Prompt + Context + History + User Query to Groq.
+   5. It returns the AI's safe, structured answer.
+
+
+================================================================================
+PART 4: AGENTS (The Orchestrators)
+================================================================================
+
+1. `backend/agents/college_agent.py`
+WHY WE NEED IT: A simple wrapper to call the RAG pipeline. It represents the 
+agent handling the "Ask Anything" free-chat mode.
+
+2. `backend/agents/checklist_agent.py`
+WHY WE NEED IT: This agent completely bypasses the LLM to guarantee 100% accuracy 
+for structured searches.
+- `process_checklist()`: Looks at the user's memory. It defines a list of 7 questions. 
+  It iterates through them. If a field is empty (e.g., they haven't given their State 
+  yet), it returns the question: "Which State do you prefer?".
+- `filter_colleges()`: Once all 7 questions are answered, it grabs ALL colleges from 
+  ChromaDB. It loops through them and uses standard Python `if` statements (e.g., 
+  `if state['preferred_state'].lower() not in content_lower: continue`) to aggressively 
+  filter out colleges that don't match. 
+- It then uses Regular Expressions (`re.search()`) to pluck exact data points out of 
+  the text chunk and formats a beautiful, strict text response.
+
+3. `backend/agents/router_agent.py`
+WHY WE NEED IT: Shows how LangChain handles routing. `RunnableLambda` points to 
+which pipeline should be used.
+
+
+================================================================================
+PART 5: API ROUTES & MAIN APP (The Connectors)
+================================================================================
+
+1. `backend/routes/chat_routes.py` & `checklist_routes.py`
+WHY WE NEED IT: These are FastAPI endpoints. They act as the "doors" to your backend.
+- `@router.post("/chat")`: Opens a door at `http://localhost:8000/api/chat`. When the 
+  Frontend sends JSON data here, it validates it using `ChatRequest`, passes it to the 
+  `college_agent`, and returns a `ChatResponse`.
+
+2. `backend/main.py`
+WHY WE NEED IT: The entry point for the FastAPI server.
+- `app = FastAPI()`: Starts the server.
+- `CORSMiddleware`: This is crucial! Since your frontend is a local HTML file 
+  (running on `file://` or a local IP) and the backend is on `localhost:8000`, 
+  browsers will block communication for security reasons (CORS error). This middleware 
+  explicitly allows the frontend to talk to the backend.
+- `app.include_router()`: Plugs the "doors" (routes) into the main server.
+
+
+================================================================================
+PART 6: FRONTEND (The User Interface)
+================================================================================
+
+1. `frontend/index.html`
+WHY WE NEED IT: The skeleton of the webpage.
+- It links to `style.css` and `script.js`.
+- It defines the layout: A sidebar with buttons (Ask Anything, Guided Checklist), 
+  a main chat window (`#chat-messages`), and an input box (`#user-input`).
+
+2. `frontend/style.css`
+WHY WE NEED IT: Makes it look premium.
+- Uses flexbox for layout, custom fonts, dark mode color schemes, and animations 
+  (like the `bouncing dots` for the loading screen).
+- Crucially, `.message { white-space: pre-wrap; }` ensures that the `\n` newlines 
+  sent by the backend are actually rendered as line breaks in the browser.
+
+3. `frontend/script.js`
+WHY WE NEED IT: Handles the logic on the user's browser.
+- `generateSessionId()`: Creates a random string (like `z8x9f2`) when the page loads. 
+  It sends this ID with every request so the backend knows who is talking.
+- `switchMode()`: Changes between "Ask Anything" and "Guided Checklist", clearing 
+  the screen and resetting the state.
+- `sendMessage()`: Takes what the user typed, displays it on screen as a `user-message`, 
+  and decides whether to call `sendChatRequest` or `sendChecklistRequest`.
+- `sendChatRequest()`: Uses the Javascript `fetch()` API to send an HTTP POST request 
+  to the backend `http://localhost:8000/api/chat`. It waits for the response and prints it. 
+  If the backend crashes (like an invalid Groq API key), it prints `data.detail` so the 
+  user knows why it broke!
+================================================================================

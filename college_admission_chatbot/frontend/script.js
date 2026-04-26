@@ -155,7 +155,13 @@ async function triggerChecklistBackend() {
         appendMessage(data.reply, "ai-message");
         
         if (data.is_complete && data.results && data.results.length > 0) {
-            // Backend formats it completely in the reply string now, no need to appendCollegeCards separately.
+            // Backend formats it completely in the reply string now.
+            // Switch to Chat mode silently so the user can ask follow-up questions about these colleges!
+            currentMode = 'chat';
+            document.getElementById("btn-chat").classList.add("active");
+            document.getElementById("btn-checklist").classList.remove("active");
+            document.getElementById("mode-title").innerText = "Ask Anything";
+            document.getElementById("mode-subtitle").innerText = "Ask follow-up questions about your matches!";
         }
     } catch (err) {
         showLoading(false);

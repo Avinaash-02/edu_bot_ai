@@ -21,6 +21,12 @@ async def checklist_endpoint(request: ChecklistRequest):
             del updates["query"]
             
         result = process_checklist(request.session_id, updates)
+        
+        # If complete, save the AI's response to the chat memory so follow-up questions work in Chat Mode!
+        if result.get("is_complete"):
+            from services.memory_service import add_chat_message
+            add_chat_message(request.session_id, "ai", result["reply"])
+            
         return ChecklistResponse(**result)
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
