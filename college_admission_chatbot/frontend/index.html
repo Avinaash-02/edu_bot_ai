@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>College Admission Assistant</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="container">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="logo">
+                <h2>🎓 EduBot</h2>
+                <p>Your Admission Guide</p>
+            </div>
+            <nav class="mode-selector">
+                <button id="btn-chat" class="mode-btn active" onclick="switchMode('chat')">💬 Ask Anything</button>
+                <button id="btn-checklist" class="mode-btn" onclick="switchMode('checklist')">📋 Guided Checklist</button>
+            </nav>
+            <div class="session-info">
+                <p>Session ID: <span id="session-id-display"></span></p>
+                <button onclick="resetSession()" class="reset-btn">🔄 Reset Session</button>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="chat-area">
+            <header class="chat-header">
+                <h3 id="mode-title">Ask Anything</h3>
+                <p id="mode-subtitle">Ask me anything about college admissions.</p>
+            </header>
+
+            <div class="messages" id="chat-messages">
+                <!-- Messages will appear here -->
+                <div class="message ai-message">
+                    Hello! I'm your College Admission Assistant. How can I help you today?
+                </div>
+            </div>
+
+            <!-- Loading Indicator -->
+            <div id="loading" class="loading hidden">
+                <span></span><span></span><span></span>
+            </div>
+
+            <div class="input-area">
+                <input type="text" id="user-input" placeholder="Type your message here..." onkeypress="handleKeyPress(event)">
+                <button id="send-btn" onclick="sendMessage()">Send</button>
+            </div>
+        </main>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
