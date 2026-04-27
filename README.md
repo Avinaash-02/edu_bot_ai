@@ -70,15 +70,13 @@ FastAPI Backend -> Router (Endpoints)
    python validator.py
    ```
    **Documentation**
-====================================================================
+
                COLLEGE ADMISSION CHATBOT DOCUMENTATION
-====================================================================
 
 This document serves as the complete guide to running the College Admission Chatbot, along with a detailed explanation of its architecture, implementation, and features.
 
-====================================================================
+
                     PART 1: STEP-BY-STEP EXECUTION
-====================================================================
 
 Follow these exact steps to run the complete end-to-end project.
 
@@ -105,7 +103,6 @@ STEP 2: CONFIGURE THE API KEY
    $env:GROQ_API_KEY="your_actual_groq_api_key_here"
 
 STEP 3: RUN DATA INGESTION
---------------------------------
 1. We must process the colleges.csv file and embed it into ChromaDB before chatting.
 2. Run the ingestion script:
    cd data_ingest
@@ -139,9 +136,7 @@ STEP 6: RUN TESTS (OPTIONAL)
    python validator.py
 
 
-====================================================================
              PART 2: ARCHITECTURE & IMPLEMENTATION DETAILS
-====================================================================
 
 Goal Description
 -----------------
@@ -174,9 +169,7 @@ RAG and Embeddings Explanation
 - RAG Pipeline: When a user asks a question, we embed the question, use cosine similarity to find the top-5 most relevant chunks from ChromaDB, and feed those chunks to the LLM (Groq) as context. The LLM generates an answer strictly based on that context.
 
 
-====================================================================
                 PART 3: CORE FUNCTIONALITIES BUILT
-====================================================================
 
 1. Ask Any Question Mode (RAG)
    - Utilizes `all-MiniLM-L6-v2` locally for fast, reliable embeddings without external API costs.
